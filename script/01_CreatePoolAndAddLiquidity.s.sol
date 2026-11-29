@@ -3,13 +3,14 @@ pragma solidity ^0.8.26;
 
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {CurrencyLibrary, Currency} from "@uniswap/v4-core/src/types/Currency.sol";
-import {LiquidityAmounts} from "@uniswap/v4-core/test/utils/LiquidityAmounts.sol";
-import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
 import {BaseScript} from "./base/BaseScript.sol";
-import {LiquidityHelpers} from "./base/LiquidityHelpers.sol";
 
-contract CreatePoolAndAddLiquidityScript is BaseScript, LiquidityHelpers {
+import {Headwind} from "../src/Headwind.sol";
+
+/// @notice Creates the Headwind pool and makes the first deposit through the hook.
+/// @dev Headwind blocks liquidity added through the PositionManager, so LPs always go through `deposit`.
+contract CreatePoolAndAddLiquidityScript is BaseScript {
     using CurrencyLibrary for Currency;
 
     /////////////////////////////////////
@@ -17,19 +18,17 @@ contract CreatePoolAndAddLiquidityScript is BaseScript, LiquidityHelpers {
     /////////////////////////////////////
 
     uint24 lpFee = 3000; // 0.30%
-    int24 tickSpacing = 60;
+    int24 tickSpacing = 60; // the hook's range must be a multiple of this
     uint160 startingPrice = 2 ** 96; // Starting price, sqrtPriceX96; floor(sqrt(1) * 2^96)
 
-    // --- liquidity position configuration --- //
+    // --- deposit configuration --- //
     uint256 public token0Amount = 100e18;
     uint256 public token1Amount = 100e18;
-
-    // range of the position, must be a multiple of tickSpacing
-    int24 tickLower;
-    int24 tickUpper;
     /////////////////////////////////////
 
     function run() external {
+        Headwind headwind = Headwind(payable(address(hookContract)));
+
         PoolKey memory poolKey = PoolKey({
             currency0: currency0,
             currency1: currency1,
@@ -38,49 +37,20 @@ contract CreatePoolAndAddLiquidityScript is BaseScript, LiquidityHelpers {
             hooks: hookContract
         });
 
-        bytes memory hookData = new bytes(0);
-
-        int24 currentTick = TickMath.getTickAtSqrtPrice(startingPrice);
-
-        tickLower = truncateTickSpacing((currentTick - 750 * tickSpacing), tickSpacing);
-        tickUpper = truncateTickSpacing((currentTick + 750 * tickSpacing), tickSpacing);
-
-        // Converts token amounts to liquidity units
-        uint128 liquidity = LiquidityAmounts.getLiquidityForAmounts(
-            startingPrice,
-            TickMath.getSqrtPriceAtTick(tickLower),
-            TickMath.getSqrtPriceAtTick(tickUpper),
-            token0Amount,
-            token1Amount
-        );
-
-        // slippage limits
-        uint256 amount0Max = token0Amount + 1;
-        uint256 amount1Max = token1Amount + 1;
-
-        (bytes memory actions, bytes[] memory mintParams) = _mintLiquidityParams(
-            poolKey, tickLower, tickUpper, liquidity, amount0Max, amount1Max, deployerAddress, hookData
-        );
-
-        // multicall parameters
-        bytes[] memory params = new bytes[](2);
-
-        // Initialize Pool
-        params[0] = abi.encodeWithSelector(positionManager.initializePool.selector, poolKey, startingPrice, hookData);
-
-        // Mint Liquidity
-        params[1] = abi.encodeWithSelector(
-            positionManager.modifyLiquidities.selector, abi.encode(actions, mintParams), block.timestamp + 3600
-        );
-
-        // If the pool is an ETH pair, native tokens are to be transferred
-        uint256 valueToPass = currency0.isAddressZero() ? amount0Max : 0;
-
         vm.startBroadcast();
-        tokenApprovals();
+        poolManager.initialize(poolKey, startingPrice);
 
-        // Multicall to atomically create pool & add liquidity
-        positionManager.multicall{value: valueToPass}(params);
+        // The position's range is set by the hook, so liquidity is computed from the hook's current range.
+        uint128 liquidity = headwind.getLiquidityForAmounts(token0Amount, token1Amount);
+
+        _approveHook(address(headwind));
+        uint256 valueToPass = currency0.isAddressZero() ? token0Amount + 1 : 0;
+        headwind.deposit{value: valueToPass}(liquidity, token0Amount + 1, token1Amount + 1, block.timestamp + 3600);
         vm.stopBroadcast();
+    }
+
+    function _approveHook(address hook) internal {
+        if (!currency0.isAddressZero()) token0.approve(hook, type(uint256).max);
+        if (!currency1.isAddressZero()) token1.approve(hook, type(uint256).max);
     }
 }
