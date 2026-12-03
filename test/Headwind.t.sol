@@ -53,6 +53,7 @@ contract HeadwindTest is BaseTest {
 
         poolKey = PoolKey(currency0, currency1, 3000, 60, IHooks(hook));
         poolId = poolKey.toId();
+        vm.prank(curator);
         poolManager.initialize(poolKey, Constants.SQRT_PRICE_1_1);
 
         _fund(alice);
@@ -152,8 +153,28 @@ contract HeadwindTest is BaseTest {
 
     function test_RevertWhen_SecondPoolInitialized() public {
         PoolKey memory other = PoolKey(currency0, currency1, 500, 10, IHooks(hook));
+        vm.prank(curator);
         vm.expectRevert();
         poolManager.initialize(other, Constants.SQRT_PRICE_1_1);
+    }
+
+    /// Deploying and initializing are separate transactions; nobody else can grab the hook in between.
+    function test_RevertWhen_NonCuratorInitializes() public {
+        address flags = address(
+            uint160(Hooks.BEFORE_INITIALIZE_FLAG | Hooks.BEFORE_ADD_LIQUIDITY_FLAG | Hooks.BEFORE_REMOVE_LIQUIDITY_FLAG)
+                ^ (0x6666 << 144)
+        );
+        deployCodeTo("Headwind.sol:Headwind", abi.encode(poolManager, curator, LOWER, UPPER, NOTICE, WINDOW), flags);
+        PoolKey memory key = PoolKey(currency0, currency1, 3000, 60, IHooks(flags));
+
+        vm.prank(alice);
+        vm.expectRevert(); // NotCurator, wrapped by the PoolManager
+        poolManager.initialize(key, Constants.SQRT_PRICE_1_1);
+
+        vm.prank(curator);
+        poolManager.initialize(key, Constants.SQRT_PRICE_1_1);
+        (,,,, IHooks hooks) = Headwind(payable(flags)).poolKey();
+        assertEq(address(hooks), flags);
     }
 
     // ---------------------------------------------------------------
@@ -478,6 +499,7 @@ contract HeadwindNativeTest is BaseTest {
         hook = Headwind(payable(flags));
 
         poolKey = PoolKey(eth, token, 3000, 60, IHooks(hook));
+        vm.prank(curator);
         poolManager.initialize(poolKey, Constants.SQRT_PRICE_1_1);
 
         vm.deal(address(this), 1_000 ether);

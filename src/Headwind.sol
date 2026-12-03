@@ -58,6 +58,7 @@ contract Headwind is BaseHook, IUnlockCallback, ReentrancyGuard {
     error PriceOutOfBounds(uint160 sqrtPriceX96);
     error InvalidPriceBounds();
     error EmptyRange();
+    error RebalanceShortfall();
 
     // ---------------------------------------------------------------
     // Events
@@ -147,6 +148,11 @@ contract Headwind is BaseHook, IUnlockCallback, ReentrancyGuard {
     mapping(address lp => uint256) internal owed0;
     mapping(address lp => uint256) internal owed1;
 
+    /// @dev Tokens held by the hook but not yet credited to anyone: the rounding remainder of past
+    /// distributions, carried into the next one so nothing is lost however large `totalShares` gets.
+    uint256 public undistributed0;
+    uint256 public undistributed1;
+
     modifier onlyCurator() {
         if (msg.sender != curator) revert NotCurator();
         _;
@@ -204,7 +210,10 @@ contract Headwind is BaseHook, IUnlockCallback, ReentrancyGuard {
     // Hook callbacks
     // ---------------------------------------------------------------
 
-    function _beforeInitialize(address, PoolKey calldata key, uint160) internal override returns (bytes4) {
+    /// @dev Only the curator can create the pool. Deploying the hook and initializing the pool are separate
+    /// transactions, so otherwise anyone could front-run and bind the hook to a pool of their choosing.
+    function _beforeInitialize(address sender, PoolKey calldata key, uint160) internal override returns (bytes4) {
+        if (sender != curator) revert NotCurator();
         if (address(poolKey.hooks) != address(0)) revert PoolAlreadyInitialized();
         _validateRange(tickLower, tickUpper, key.tickSpacing);
         poolKey = key;
@@ -465,14 +474,16 @@ contract Headwind is BaseHook, IUnlockCallback, ReentrancyGuard {
             key, ModifyLiquidityParams(tickLower, tickUpper, -int256(uint256(oldLiquidity)), bytes32(0)), ""
         );
 
-        // 2. Put as much as fits into the new range at the current price.
+        // 2. Put as much as fits into the new range at the current price. The PoolManager rounds the amounts
+        // it charges up, so size the position from slightly less than was removed; the margin goes back to
+        // LPs as leftover and the hook never has to dip into tokens it owes them.
         (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(key.toId());
         uint128 newLiquidity = LiquidityAmounts.getLiquidityForAmounts(
             sqrtPriceX96,
             TickMath.getSqrtPriceAtTick(newTickLower),
             TickMath.getSqrtPriceAtTick(newTickUpper),
-            uint256(uint128(removed.amount0())),
-            uint256(uint128(removed.amount1()))
+            _lessMargin(uint256(uint128(removed.amount0()))),
+            _lessMargin(uint256(uint128(removed.amount1())))
         );
 
         // Shares would exist with nothing behind them, which blocks deposits for good. Revert the whole move.
@@ -483,33 +494,49 @@ contract Headwind is BaseHook, IUnlockCallback, ReentrancyGuard {
         );
         BalanceDelta net = removed + added;
 
-        // 3. Settle the difference. Positive = leftover the hook keeps for shareholders. Negative can only be
-        // rounding dust, which the hook covers from its balance.
+        // 3. Settle the difference. It's never negative thanks to the margin above.
         uint256 leftover0 = _settleNet(key.currency0, net.amount0());
         uint256 leftover1 = _settleNet(key.currency1, net.amount1());
 
         return abi.encode(leftover0, leftover1, uint256(newLiquidity), uint256(0));
     }
 
+    uint256 internal constant ROUNDING_MARGIN = 2;
+
+    function _lessMargin(uint256 amount) internal pure returns (uint256) {
+        return amount > ROUNDING_MARGIN ? amount - ROUNDING_MARGIN : 0;
+    }
+
+    /// @dev Takes a positive balance as leftover. A negative one would have to be paid from tokens owed to
+    /// LPs, so it reverts instead.
     function _settleNet(Currency currency, int128 amount) internal returns (uint256 leftover) {
-        if (amount > 0) {
-            leftover = uint256(uint128(amount));
-            currency.take(poolManager, address(this), leftover, false);
-        } else if (amount < 0) {
-            currency.settle(poolManager, address(this), uint256(uint128(-amount)), false);
-        }
+        if (amount < 0) revert RebalanceShortfall();
+        leftover = uint256(uint128(amount));
+        if (leftover > 0) currency.take(poolManager, address(this), leftover, false);
     }
 
     // ---------------------------------------------------------------
     // Share accounting
     // ---------------------------------------------------------------
 
-    /// @dev Credit tokens held by the hook to all current shareholders, pro-rata.
+    /// @dev Credit tokens held by the hook to all current shareholders, pro-rata. Whatever rounding leaves
+    /// over is carried to the next distribution rather than stranded in the hook.
     function _distribute(uint256 amount0, uint256 amount1) internal {
         uint256 supply = totalShares;
-        if (supply == 0) return; // no shares means no liquidity, so nothing can have accrued
-        if (amount0 > 0) tokensPerShare0X128 += FullMath.mulDiv(amount0, Q128, supply);
-        if (amount1 > 0) tokensPerShare1X128 += FullMath.mulDiv(amount1, Q128, supply);
+        uint256 total0 = undistributed0 + amount0;
+        uint256 total1 = undistributed1 + amount1;
+        if (supply == 0) {
+            (undistributed0, undistributed1) = (total0, total1);
+            return;
+        }
+        uint256 increment0 = FullMath.mulDiv(total0, Q128, supply);
+        uint256 increment1 = FullMath.mulDiv(total1, Q128, supply);
+        tokensPerShare0X128 += increment0;
+        tokensPerShare1X128 += increment1;
+        // Reserve what shareholders can claim, rounded up: a claim spans many increments, so the sum of
+        // claims can exceed the sum of rounded-down increments. Carry the rest.
+        undistributed0 = total0 - FullMath.mulDivRoundingUp(increment0, supply, Q128);
+        undistributed1 = total1 - FullMath.mulDivRoundingUp(increment1, supply, Q128);
     }
 
     /// @dev Move everything `lp` has earned since their last checkpoint into `owed`. Must run before their
