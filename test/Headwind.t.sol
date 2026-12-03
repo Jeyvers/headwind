@@ -5,6 +5,7 @@ import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
+import {HookMiner} from "@uniswap/v4-periphery/src/utils/HookMiner.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
@@ -156,6 +157,33 @@ contract HeadwindTest is BaseTest {
         vm.prank(curator);
         vm.expectRevert();
         poolManager.initialize(other, Constants.SQRT_PRICE_1_1);
+    }
+
+    /// A notice period shorter than the floor would give LPs no real chance to exit.
+    function test_RevertWhen_NoticePeriodBelowMinimum() public {
+        uint64 tooShort = hook.MIN_NOTICE_PERIOD() - 1;
+        uint160 flags =
+            uint160(Hooks.BEFORE_INITIALIZE_FLAG | Hooks.BEFORE_ADD_LIQUIDITY_FLAG | Hooks.BEFORE_REMOVE_LIQUIDITY_FLAG);
+        // Mine a valid hook address so the constructor gets past the PoolManager's address check.
+        (, bytes32 salt) = HookMiner.find(
+            address(this),
+            flags,
+            type(Headwind).creationCode,
+            abi.encode(poolManager, curator, LOWER, UPPER, tooShort, WINDOW)
+        );
+        vm.expectRevert(abi.encodeWithSelector(Headwind.NoticePeriodTooShort.selector, hook.MIN_NOTICE_PERIOD()));
+        new Headwind{salt: salt}(poolManager, curator, LOWER, UPPER, tooShort, WINDOW);
+    }
+
+    function test_NoticePeriodAtMinimumIsAllowed() public {
+        address flags = address(
+            uint160(Hooks.BEFORE_INITIALIZE_FLAG | Hooks.BEFORE_ADD_LIQUIDITY_FLAG | Hooks.BEFORE_REMOVE_LIQUIDITY_FLAG)
+                ^ (0x5555 << 144)
+        );
+        deployCodeTo(
+            "Headwind.sol:Headwind", abi.encode(poolManager, curator, LOWER, UPPER, hook.MIN_NOTICE_PERIOD(), WINDOW), flags
+        );
+        assertEq(Headwind(payable(flags)).noticePeriod(), 1 hours);
     }
 
     /// Deploying and initializing are separate transactions; nobody else can grab the hook in between.

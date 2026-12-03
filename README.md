@@ -43,6 +43,8 @@ announce ──── notice period (e.g. 2 days) ──── execution window 
 
 - **No bypass.** `beforeAddLiquidity` / `beforeRemoveLiquidity` revert for anyone but the hook, so all
   liquidity goes through the share accounting.
+- **Real notice, always.** The notice period is fixed at deployment and can never be shorter than
+  1 hour (`MIN_NOTICE_PERIOD`), so no deployment can call itself Headwind while giving LPs no time to react.
 - **No surprise moves.** A range change can only take effect after its notice period, within its window,
   and at a price inside bounds committed in advance.
 - **Exit is always open.** `withdraw` works at any time, including while a change is pending.
@@ -73,7 +75,7 @@ announce ──── notice period (e.g. 2 days) ──── execution window 
 This starts a local chain (anvil), deploys Uniswap v4, two test tokens and Headwind, and serves a small web app.
 Switch between four demo accounts (Curator, Alice, Bob, Trader) to deposit, swap, announce a range change,
 watch the notice-period countdown, exit early as an LP, and execute after the wait. A "skip time" control
-moves the local chain's clock past the 2-day notice period. Requires Foundry and Python 3; no wallet needed.
+moves the local chain's clock past the notice period (6 hours in the local demo). Requires Foundry and Python 3; no wallet needed.
 
 ## See it run in the terminal
 
@@ -114,8 +116,14 @@ key: the deployer is the curator, and only the curator can initialize the pool.
 - **One pool, one position per hook.** Keeps share accounting simple and auditable.
 - **One trusted curator.** Headwind doesn't make the curator's decisions good; it makes them visible
   in advance and gives every LP time to leave.
-- **The notice period is a trade-off.** Longer protects LPs more but makes the curator slower to react.
-  It is set per deployment.
+- **Headwind trades speed for safety.** While a move is pending, an out-of-range position earns no fees,
+  and if the price leaves the announced bounds the curator must announce again and wait again. That cost is
+  worth paying where trust matters more than speed: stable or slow-moving pairs, and LPs who don't know
+  the curator. It is a poor fit for volatile pairs that need fast rebalancing.
+- **The notice period is set per deployment** (minimum 1 hour) and can't be changed afterwards. LPs should
+  check `noticePeriod()` before depositing.
+- **Future work:** skip the notice for lower-risk moves (e.g. widening around the current price), check
+  execution against a time-weighted price instead of fixed bounds, and scale the notice to the size of the move.
 - **A rebalance can fail by design.** If the price has left the old range and the position's tokens can't
   provide liquidity in the new one, `executeRangeChange` reverts with `EmptyRange`; the curator announces
   a different range, and LPs keep their position.

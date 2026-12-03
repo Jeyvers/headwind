@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if lsof -ti tcp:8545 >/dev/null 2>&1; then
+if lsof -ti tcp:8545 -sTCP:LISTEN >/dev/null 2>&1; then
   echo "Port 8545 is busy. Stop the process using it (an old anvil?) and retry." >&2
   exit 1
 fi

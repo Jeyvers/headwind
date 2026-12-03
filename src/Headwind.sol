@@ -43,6 +43,7 @@ contract Headwind is BaseHook, IUnlockCallback, ReentrancyGuard {
     error NotCurator();
     error InvalidRange();
     error InvalidConfig();
+    error NoticePeriodTooShort(uint64 minimum);
     error PoolAlreadyInitialized();
     error InvalidNativeValue();
     error OnlyPoolManagerCanSendEth();
@@ -115,6 +116,10 @@ contract Headwind is BaseHook, IUnlockCallback, ReentrancyGuard {
 
     uint256 internal constant Q128 = 1 << 128;
 
+    /// @notice The shortest notice period any deployment may use. Without a floor, a deployer could set the notice
+    /// to a few seconds and the pool would offer LPs no real chance to exit while still looking like a Headwind pool.
+    uint64 public constant MIN_NOTICE_PERIOD = 1 hours;
+
     /// @notice The address allowed to announce, cancel and execute range changes.
     address public immutable curator;
     /// @notice Minimum time between announcing a range change and executing it.
@@ -171,7 +176,8 @@ contract Headwind is BaseHook, IUnlockCallback, ReentrancyGuard {
         uint64 _noticePeriod,
         uint64 _executionWindow
     ) BaseHook(_poolManager) {
-        if (_curator == address(0) || _noticePeriod == 0 || _executionWindow == 0) revert InvalidConfig();
+        if (_curator == address(0) || _executionWindow == 0) revert InvalidConfig();
+        if (_noticePeriod < MIN_NOTICE_PERIOD) revert NoticePeriodTooShort(MIN_NOTICE_PERIOD);
         if (_tickLower >= _tickUpper || _tickLower < TickMath.MIN_TICK || _tickUpper > TickMath.MAX_TICK) {
             revert InvalidRange();
         }

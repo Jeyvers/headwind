@@ -62,7 +62,7 @@ const PM_ABI = parseAbi(["function extsload(bytes32 slot) view returns (bytes32)
 
 // Plain-language explanations for the hook's errors.
 const ERROR_TEXT = {
-  NoticePeriodActive: "The 2-day notice isn't over yet. The curator can't skip the wait.",
+  NoticePeriodActive: "The notice period isn't over yet. The curator can't skip the wait.",
   ChangeExpired: "The proposal expired. The curator has to propose again.",
   PriceOutOfBounds: "The price has moved outside the limits the curator promised.",
   NotCurator: "Only the curator can do this.",
@@ -185,6 +185,13 @@ const fmtCoarse = (sec) => {
   return d > 0 ? `${d}d ${h}h ${m}m` : `${h}h ${m}m`;
 };
 
+// "6 hours" / "2 days", read from the contract so the text always matches the deployment.
+function noticeLen() {
+  const s = Number(D.noticePeriod);
+  return s % 86400 === 0 ? `${s / 86400} day${s === 86400 ? "" : "s"}` : s % 3600 === 0 ? `${s / 3600} hour${s === 3600 ? "" : "s"}` : `${Math.round(s / 60)} minutes`;
+}
+const noticeAdj = () => noticeLen().replace(/ (\w+?)s?$/, "-$1"); // "6 hours" -> "6-hour"
+
 const p2 = (t) => tickToPrice(t).toFixed(2);
 const rangeText = (lo, hi) => `${p2(lo)} – ${p2(hi)}`;
 const lp = (id) => S.lps.find((l) => l.id === id);
@@ -211,10 +218,10 @@ function nextStep() {
   if (!depositedBy("alice")) return "Click <b>Alice</b>, then <b>Deposit</b>. She puts money into the shared pot.";
   if (!depositedBy("bob")) return "Click <b>Bob</b>, then <b>Deposit</b>. Now two people share the pot.";
   if (!hasLog("RangeChangeAnnounced") && !owedAny) return "Click <b>Trader</b>, then <b>Make trades</b>. Every trade pays a small fee to Alice and Bob.";
-  if (ph === "none" && !hasLog("RangeChangeExecuted")) return "Click <b>Curator</b>, then <b>Propose moving the range up</b>. That starts a 2-day notice period.";
+  if (ph === "none" && !hasLog("RangeChangeExecuted")) return `Click <b>Curator</b>, then <b>Propose moving the range up</b>. That starts a ${noticeAdj()} notice period.`;
   if (ph === "notice") {
     if (lp("bob").shares > 0n) return "The countdown is running. Try <b>Curator → Execute</b> (it gets blocked). Then <b>Bob → Withdraw everything</b>: Bob disagrees and leaves.";
-    return "Bob left with his money. Now press <b>+2 days</b> at the bottom of the page to end the notice period.";
+    return `Bob left with his money. Now press <b>+${noticeLen()}</b> at the bottom of the page to end the notice period.`;
   }
   if (ph === "executable") return "The wait is over. Click <b>Curator</b>, then <b>Execute the move</b>.";
   if (ph === "expired") return "The proposal expired without being executed. The curator has to propose again.";
@@ -247,7 +254,7 @@ function renderStatus() {
     title.textContent = S.totalShares === 0n ? "The pot is empty" : `The money sits in the price range ${rangeText(S.tickLower, S.tickUpper)}`;
     text.textContent = ph === "expired"
       ? "The curator's last proposal expired without being executed, so nothing changed."
-      : "Nothing is planned. To move the money, the curator must propose a move and then wait 2 days.";
+      : `Nothing is planned. To move the money, the curator must propose a move and then wait ${noticeLen()}.`;
     cd.innerHTML = "";
   } else if (ph === "notice") {
     title.textContent = `The curator wants to move the money: ${rangeText(S.tickLower, S.tickUpper)} → ${rangeText(p.tickLower, p.tickUpper)}`;
@@ -328,9 +335,9 @@ function renderActions() {
           <button class="danger" data-act="cancel" ${dis}>Cancel the proposal</button>
           <div class="explain">Changed your mind? Nothing moves.</div>` : `
           <button class="warn" data-act="propose" data-lo="${up[0]}" data-hi="${up[1]}" ${dis}>Propose moving the range up</button>
-          <div class="explain">New range ${rangeText(...up)}. Starts a 2-day notice period.</div>
+          <div class="explain">New range ${rangeText(...up)}. Starts a ${noticeAdj()} notice period.</div>
           <button class="ghost" data-act="propose" data-lo="${down[0]}" data-hi="${down[1]}" ${dis}>Propose moving the range down</button>
-          <div class="explain">New range ${rangeText(...down)}. Starts a 2-day notice period.</div>`}
+          <div class="explain">New range ${rangeText(...down)}. Starts a ${noticeAdj()} notice period.</div>`}
       </div>`;
   } else {
     html = `
@@ -437,7 +444,7 @@ const ACTIONS = {
   async propose(btn) {
     const lo = Number(btn.dataset.lo), hi = Number(btn.dataset.hi), t = S.slot0.tick;
     await send({ functionName: "announceRangeChange", args: [lo, hi, sqrtAtTick(t - BOUND), sqrtAtTick(t + BOUND)] });
-    return `Move to ${rangeText(lo, hi)} proposed. Everyone has 2 days to react.`;
+    return `Move to ${rangeText(lo, hi)} proposed. Everyone has ${noticeLen()} to react.`;
   },
   async execute() {
     await send({ functionName: "executeRangeChange" });
@@ -464,7 +471,8 @@ document.addEventListener("click", async (e) => {
   if (acc) { current = ACCOUNTS.find((a) => a.id === acc.dataset.acc); render(); return; }
   const skip = e.target.closest("[data-skip]");
   if (skip) {
-    await test.increaseTime({ seconds: Number(skip.dataset.skip) });
+    const secs = skip.dataset.skip === "notice" ? Number(D.noticePeriod) : Number(skip.dataset.skip);
+    await test.increaseTime({ seconds: secs });
     await test.mine({ blocks: 1 });
     await load();
     toast(`<b>Skipped ahead</b><br>Chain time is now ${fmtDate(chainNow())}.`);
@@ -499,6 +507,7 @@ async function boot() {
     [D.token0, D.token1, D.fee, D.tickSpacing, D.hook],
   ));
   POOL_SLOT = keccak256(concat([poolId, pad(toHex(6), { size: 32 })]));
+  document.getElementById("skipBtn").textContent = `+${noticeLen()}`;
   await load();
   setInterval(render, 1000);
   setInterval(() => { if (!busy) load().catch(() => {}); }, 6000);

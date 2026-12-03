@@ -29,7 +29,7 @@ contract LocalDemoScript is Script, Deployers {
 
     int24 constant TICK_LOWER = -600;
     int24 constant TICK_UPPER = 600;
-    uint64 constant NOTICE_PERIOD = 2 days;
+    uint64 constant NOTICE_PERIOD = 6 hours;
     uint64 constant EXECUTION_WINDOW = 1 days;
     uint24 constant FEE = 3000;
     int24 constant TICK_SPACING = 60;
