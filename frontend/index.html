@@ -20,56 +20,44 @@
       </svg>
       <div>
         <h1>Headwind</h1>
-        <p class="tagline">Curated liquidity where the curator can never surprise you.</p>
+        <p class="tagline">A shared liquidity pot. The curator has to give notice before moving it.</p>
       </div>
     </div>
-    <div class="header-right">
-      <div class="chip net"><span class="dot"></span>Local anvil</div>
-      <div class="chip clock" title="Chain time">⏱ <span id="chainTime">–</span></div>
-    </div>
+    <div class="chip clock" title="The local chain's clock">Chain time <span id="chainTime">–</span></div>
   </header>
 
-  <nav id="accounts" class="accounts" aria-label="Acting as"></nav>
-
   <main>
+    <div class="next" id="next"></div>
+
     <section class="card status" id="statusCard">
       <div class="status-head">
         <div>
-          <div class="eyebrow">Range status</div>
           <h2 id="statusTitle">Loading…</h2>
           <p id="statusText" class="muted"></p>
         </div>
         <div id="countdown" class="countdown"></div>
       </div>
-      <div id="phaseBar" class="phase-bar"></div>
       <div id="rangeViz" class="range-viz"></div>
-      <div class="stats" id="poolStats"></div>
     </section>
 
-    <section class="card" id="actionCard"></section>
+    <div class="eyebrow">Who are you right now?</div>
+    <nav id="accounts" class="accounts" aria-label="Acting as"></nav>
 
-    <section class="card">
-      <div class="eyebrow">Liquidity providers</div>
-      <table class="lps">
-        <thead><tr><th>LP</th><th>Shares</th><th>Of pool</th><th>Claimable TKA</th><th>Claimable TKB</th></tr></thead>
-        <tbody id="lpRows"></tbody>
-      </table>
-    </section>
+    <div class="cols">
+      <section class="card" id="actionCard"></section>
+      <section class="card">
+        <h3>Who owns the pot</h3>
+        <div id="owners"></div>
+        <h3 style="margin-top:22px">What happened</h3>
+        <ol id="activity" class="activity"></ol>
+      </section>
+    </div>
 
-    <section class="card">
-      <div class="eyebrow">Activity</div>
-      <ol id="activity" class="activity"></ol>
-    </section>
-
-    <section class="card devtools">
-      <div class="eyebrow">Local demo controls</div>
-      <p class="muted small">Move the local chain's clock forward to get through the notice period.</p>
-      <div class="row">
-        <button class="ghost" data-skip="21600">+6 hours</button>
-        <button class="ghost" data-skip="86400">+1 day</button>
-        <button class="ghost" data-skip="172800">+2 days</button>
-      </div>
-    </section>
+    <div class="devtools">
+      <span>Demo only: fast-forward the chain clock</span>
+      <button class="ghost" data-skip="86400">+1 day</button>
+      <button class="ghost" data-skip="172800">+2 days</button>
+    </div>
   </main>
 
   <div id="toast" class="toast" role="status"></div>
