@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Headwind · curated liquidity with notice</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%235fd0c5' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M4 14 H26 a5 5 0 1 0 -5 -5'/%3E%3Cpath d='M4 22 H32 a5 5 0 1 1 -5 5'/%3E%3Cpath d='M4 30 H18'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M4 14 H26 a5 5 0 1 0 -5 -5" />
+        <path d="M4 22 H32 a5 5 0 1 1 -5 5" />
+        <path d="M4 30 H18" />
+      </svg>
+      <div>
+        <h1>Headwind</h1>
+        <p class="tagline">Curated liquidity where the curator can never surprise you.</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="chip net"><span class="dot"></span>Local anvil</div>
+      <div class="chip clock" title="Chain time">⏱ <span id="chainTime">–</span></div>
+    </div>
+  </header>
+
+  <nav id="accounts" class="accounts" aria-label="Acting as"></nav>
+
+  <main>
+    <section class="card status" id="statusCard">
+      <div class="status-head">
+        <div>
+          <div class="eyebrow">Range status</div>
+          <h2 id="statusTitle">Loading…</h2>
+          <p id="statusText" class="muted"></p>
+        </div>
+        <div id="countdown" class="countdown"></div>
+      </div>
+      <div id="phaseBar" class="phase-bar"></div>
+      <div id="rangeViz" class="range-viz"></div>
+      <div class="stats" id="poolStats"></div>
+    </section>
+
+    <section class="card" id="actionCard"></section>
+
+    <section class="card">
+      <div class="eyebrow">Liquidity providers</div>
+      <table class="lps">
+        <thead><tr><th>LP</th><th>Shares</th><th>Of pool</th><th>Claimable TKA</th><th>Claimable TKB</th></tr></thead>
+        <tbody id="lpRows"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div class="eyebrow">Activity</div>
+      <ol id="activity" class="activity"></ol>
+    </section>
+
+    <section class="card devtools">
+      <div class="eyebrow">Local demo controls</div>
+      <p class="muted small">Move the local chain's clock forward to get through the notice period.</p>
+      <div class="row">
+        <button class="ghost" data-skip="21600">+6 hours</button>
+        <button class="ghost" data-skip="86400">+1 day</button>
+        <button class="ghost" data-skip="172800">+2 days</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

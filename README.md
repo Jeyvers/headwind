@@ -64,7 +64,18 @@ announce ──── notice period (e.g. 2 days) ──── execution window 
 | Curator | `executeRangeChange()` | Move the position, once the notice period is over |
 | Anyone  | `pending()`, `tickLower()`, `tickUpper()`, `owed(lp)`, `sharesOf(lp)` | Read state |
 
-## See it run
+## Try it in the browser
+
+```bash
+./frontend/run.sh        # then open http://localhost:5173
+```
+
+This starts a local chain (anvil), deploys Uniswap v4, two test tokens and Headwind, and serves a small web app.
+Switch between four demo accounts (Curator, Alice, Bob, Trader) to deposit, swap, announce a range change,
+watch the notice-period countdown, exit early as an LP, and execute after the wait. A "skip time" control
+moves the local chain's clock past the 2-day notice period. Requires Foundry and Python 3; no wallet needed.
+
+## See it run in the terminal
 
 A narrated walkthrough: two LPs deposit, traders swap, the curator announces a move, tries to skip the
 wait and fails, one LP exits during the notice period, and the change goes through for the LP who stayed.
@@ -86,7 +97,7 @@ forge test
   withdrawals, swaps, announcements, executions, collects and time jumps, checking that shares sum to
   the total, shares are always backed by liquidity, the hook can always pay what it owes, and the range
   stays valid. At the end of every run, every LP withdraws and only rounding dust is left.
-- `test/HeadwindDemo.t.sol`: the narrated walkthrough above.
+- `test/HeadwindDemo.t.sol`: the narrated terminal walkthrough above.
 
 ## Deploying locally
 

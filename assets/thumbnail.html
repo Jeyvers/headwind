@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; width: 1600px; height: 900px; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(1100px 600px at 95% -5%, rgba(95,208,197,.20), transparent 60%),
+      radial-gradient(900px 500px at -5% 110%, rgba(242,179,91,.13), transparent 60%),
+      #0b1016;
+    color: #e7eef5; font-family: "Space Grotesk", sans-serif;
+    position: relative;
+  }
+  .streaks path { fill: none; stroke: rgba(95,208,197,.10); stroke-width: 2; stroke-linecap: round; }
+  .wrap { position: absolute; inset: 0; padding: 92px 110px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 30px; }
+  .brand svg { width: 120px; height: 120px; fill: none; stroke: #5fd0c5; stroke-width: 3.2; stroke-linecap: round; }
+  h1 { font-size: 150px; margin: 0; letter-spacing: -0.045em; line-height: .9; }
+  .tag { font-size: 46px; margin-top: 34px; color: #e7eef5; letter-spacing: -0.01em; max-width: 1150px; line-height: 1.15; }
+  .tag b { color: #5fd0c5; font-weight: 700; }
+  .viz { margin-top: 64px; position: relative; height: 210px; }
+  .band { position: absolute; height: 54px; border-radius: 12px; display: flex; align-items: center; padding: 0 20px;
+          font: 700 22px "JetBrains Mono", monospace; }
+  .cur { left: 0; width: 520px; top: 20px; background: rgba(95,208,197,.20); border: 2.5px solid #5fd0c5; color: #5fd0c5; }
+  .pend { left: 260px; width: 520px; top: 100px; background: rgba(242,179,91,.13); border: 2.5px dashed #f2b35b; color: #f2b35b; }
+  .clock { position: absolute; right: 0; top: 8px; text-align: right; }
+  .clock .k { font-size: 20px; letter-spacing: .16em; text-transform: uppercase; color: #8a9bad; }
+  .clock .v { font: 700 86px "JetBrains Mono", monospace; color: #f2b35b; letter-spacing: -0.03em; }
+  .clock .exit { font-size: 26px; color: #7bd88f; margin-top: 4px; }
+  .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 24px; color: #8a9bad; }
+  .pill { border: 1.5px solid #243242; border-radius: 999px; padding: 10px 22px; }
+  .steps { display: flex; gap: 14px; align-items: center; }
+  .steps span.n { color: #e7eef5; font-weight: 700; }
+</style>
+</head>
+<body>
+  <svg class="streaks" width="1600" height="900" style="position:absolute;inset:0">
+    <path d="M820 70 H1480" /><path d="M1000 120 H1560" /><path d="M1180 170 H1520" />
+  </svg>
+  <div class="wrap">
+    <div class="brand">
+      <svg viewBox="0 0 40 40"><path d="M4 14 H26 a5 5 0 1 0 -5 -5"/><path d="M4 22 H32 a5 5 0 1 1 -5 5"/><path d="M4 30 H18"/></svg>
+      <h1>Headwind</h1>
+    </div>
+    <div class="tag">Curated liquidity where the curator <b>can never surprise you</b>.</div>
+
+    <div class="viz">
+      <div class="band cur">current range</div>
+      <div class="band pend">announced range</div>
+      <div class="clock">
+        <div class="k">Executable in</div>
+        <div class="v">2d 00h 00m</div>
+        <div class="exit">● LPs can exit any time before</div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <div class="steps"><span class="n">Announce</span> → <span class="n">Notice period</span> → <span class="n">Execute within price bounds</span></div>
+      <div class="pill">Uniswap v4 Hook · UHI11</div>
+    </div>
+  </div>
+</body>
+</html>
